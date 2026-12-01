@@ -142,6 +142,17 @@ static wl_resource *find_output_resource_for_client(wlr_output *output, wl_clien
     return nullptr;
 }
 
+// Wayfire unloads plugins before disconnecting the remaining Wayland clients.
+// When the owner goes away first, skip the callback that would erase it again.
+static void destroy_owned_resource(wl_resource *resource)
+{
+    if (resource)
+    {
+        wl_resource_set_destructor(resource, nullptr);
+        wl_resource_destroy(resource);
+    }
+}
+
 struct workspace_handle_t
 {
     manager_client_t *client = nullptr;
@@ -153,6 +164,11 @@ struct workspace_handle_t
     uint32_t sent_capabilities = 0;
     bool sent_details = false;
     bool removed = false;
+
+    ~workspace_handle_t()
+    {
+        destroy_owned_resource(resource);
+    }
 };
 
 struct group_handle_t
@@ -163,6 +179,11 @@ struct group_handle_t
     std::set<std::string> output_names;
     std::set<workspace_key_t> workspaces;
     bool removed = false;
+
+    ~group_handle_t()
+    {
+        destroy_owned_resource(resource);
+    }
 };
 
 struct current_group_t
@@ -238,6 +259,11 @@ struct manager_client_t
     manager_client_t(ext_workspace_manager_plugin_t *plugin, wl_resource *resource) :
         plugin(plugin), resource(resource)
     {}
+
+    ~manager_client_t()
+    {
+        destroy_owned_resource(resource);
+    }
 
     wl_client *get_client() const
     {
